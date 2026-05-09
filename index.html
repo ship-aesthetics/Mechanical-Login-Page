@@ -1,0 +1,1044 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>MECHANICA — Access Terminal</title>
+<link href="https://fonts.googleapis.com/css2?family=Courier+Prime:wght@400;700&family=Special+Elite&display=swap" rel="stylesheet">
+<style>
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+body {
+  min-height: 100vh;
+  background: #F2EDD7;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-family: 'Courier Prime', monospace;
+  overflow: hidden;
+}
+
+/* Blueprint grid */
+body::before {
+  content: '';
+  position: fixed; inset: 0;
+  background-image:
+    linear-gradient(rgba(100,120,160,0.08) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(100,120,160,0.08) 1px, transparent 1px);
+  background-size: 32px 32px;
+  pointer-events: none;
+}
+
+/* Paper texture */
+body::after {
+  content: '';
+  position: fixed; inset: 0; pointer-events: none;
+  background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 300 300' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.75' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='0.04'/%3E%3C/svg%3E");
+  opacity: 0.6;
+}
+
+:root {
+  --gear-dur: 0.8s;
+  --gear-dur-slow: 2s;
+}
+
+/* ── WRAPPER ───────────────────────────── */
+.wrapper {
+  position: relative;
+  width: min(860px, 96vw);
+  background: #F8F4E3;
+  border: 2px solid #2C2C2C;
+  box-shadow: 6px 6px 0 #2C2C2C, 12px 12px 0 rgba(0,0,0,0.1);
+  z-index: 1;
+}
+
+/* ── HEADER ─────────────────────────────── */
+.hdr {
+  border-bottom: 2px solid #2C2C2C;
+  padding: 14px 24px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  background: #F0EAD0;
+}
+.hdr-title {
+  font-family: 'Special Elite', cursive;
+  font-size: 17px;
+  letter-spacing: 0.25em;
+  color: #1C1C1C;
+  text-transform: uppercase;
+}
+.hdr-dots { display: flex; gap: 6px; }
+.hdr-dot {
+  width: 10px; height: 10px; border-radius: 50%;
+  border: 1.5px solid #2C2C2C;
+}
+.hdr-dot:nth-child(1) { background: #FF5F57; }
+.hdr-dot:nth-child(2) { background: #FFBD2E; }
+.hdr-dot:nth-child(3) { background: #28CA41; }
+
+/* ── MACHINE CANVAS ─────────────────────── */
+.machine-canvas {
+  position: relative;
+  width: 100%;
+  height: 520px;
+  overflow: hidden;
+}
+
+/* ── FORM INPUTS — positioned over SVG ─── */
+.form-input {
+  position: absolute;
+  background: rgba(255,255,255,0.85);
+  border: 1.5px solid #2C2C2C;
+  font-family: 'Courier Prime', monospace;
+  font-size: 14px;
+  color: #1C1C1C;
+  padding: 8px 12px;
+  outline: none;
+  letter-spacing: 0.05em;
+  transition: background 0.2s, box-shadow 0.2s;
+  border-radius: 0;
+  z-index: 10;
+}
+.form-input:focus {
+  background: #fff;
+  box-shadow: 3px 3px 0 #2C2C2C;
+}
+.form-input::placeholder { color: #AAA; }
+
+#inp-name     { top: 96px;  left: 220px; width: 240px; }
+#inp-password { top: 168px; left: 220px; width: 240px; }
+
+.checkbox-wrap {
+  position: absolute;
+  top: 243px; left: 222px;
+  display: flex; align-items: center; gap: 10px;
+  cursor: pointer; z-index: 10;
+}
+.mech-checkbox {
+  width: 18px; height: 18px;
+  border: 2px solid #2C2C2C;
+  background: #F8F4E3;
+  appearance: none; cursor: pointer;
+  position: relative; flex-shrink: 0;
+  transition: background 0.2s;
+}
+.mech-checkbox:checked { background: #2C2C2C; }
+.mech-checkbox:checked::after {
+  content: '✕';
+  position: absolute; top: -2px; left: 1px;
+  font-size: 13px; color: #F8F4E3;
+}
+.checkbox-label {
+  font-size: 12px; color: #555;
+  font-family: 'Courier Prime', monospace;
+  letter-spacing: 0.05em;
+  user-select: none;
+}
+
+/* submit button */
+.submit-btn {
+  position: absolute;
+  top: 315px; left: 220px;
+  width: 240px; padding: 10px 0;
+  background: #1C1C1C;
+  color: #F2EDD7;
+  border: 2px solid #2C2C2C;
+  font-family: 'Special Elite', cursive;
+  font-size: 14px; letter-spacing: 0.3em;
+  text-transform: uppercase;
+  cursor: pointer;
+  box-shadow: 4px 4px 0 #888;
+  transition: transform 0.1s, box-shadow 0.1s;
+  z-index: 10;
+}
+.submit-btn:hover { background: #333; }
+.submit-btn:active {
+  transform: translate(3px, 3px);
+  box-shadow: 1px 1px 0 #888;
+}
+.submit-btn.firing {
+  background: #2C6E2C;
+  border-color: #2C6E2C;
+  box-shadow: 4px 4px 0 #1a3f1a;
+}
+
+/* Field labels */
+.field-label {
+  position: absolute;
+  font-size: 9px; letter-spacing: 0.3em;
+  text-transform: uppercase; color: #888;
+  z-index: 10;
+}
+#lbl-name     { top: 82px;  left: 222px; }
+#lbl-password { top: 154px; left: 222px; }
+
+/* ── SUCCESS OVERLAY ────────────────────── */
+.success-overlay {
+  position: absolute; inset: 0;
+  background: #F8F4E3;
+  display: flex; flex-direction: column;
+  align-items: center; justify-content: center;
+  z-index: 50; opacity: 0; pointer-events: none;
+  transition: opacity 0.4s;
+}
+.success-overlay.show { opacity: 1; pointer-events: all; }
+.success-svg { width: 120px; margin-bottom: 20px; }
+.success-text {
+  font-family: 'Special Elite', cursive;
+  font-size: 22px; letter-spacing: 0.2em;
+  color: #1C1C1C; margin-bottom: 8px;
+}
+.success-sub {
+  font-size: 12px; color: #888; letter-spacing: 0.15em;
+}
+
+/* ── FOOTER ─────────────────────────────── */
+.ftr {
+  border-top: 2px solid #2C2C2C;
+  padding: 10px 24px;
+  background: #F0EAD0;
+  display: flex; align-items: center; justify-content: space-between;
+}
+.ftr-text { font-size: 9px; letter-spacing: 0.3em; color: #AAA; text-transform: uppercase; }
+.ftr-status { font-size: 9px; letter-spacing: 0.2em; color: #AAA; }
+.ftr-status span { color: #2C6E2C; }
+
+/* ── GEAR ANIMATIONS ────────────────────── */
+.gear-spin-cw  { animation: spin-cw var(--gear-dur,0.8s) linear infinite; }
+.gear-spin-ccw { animation: spin-ccw var(--gear-dur,0.8s) linear infinite; }
+.gear-spin-cw-slow  { animation: spin-cw var(--gear-dur-slow,2s) linear infinite; }
+.gear-spin-ccw-slow { animation: spin-ccw var(--gear-dur-slow,2s) linear infinite; }
+@keyframes spin-cw  { from { transform: rotate(0deg); }   to { transform: rotate(360deg); } }
+@keyframes spin-ccw { from { transform: rotate(0deg); }   to { transform: rotate(-360deg); } }
+
+/* Smooth mechanical transitions */
+#seesaw-group { transition: transform 420ms cubic-bezier(.22,1,.36,1); }
+#spring-group { transition: transform 300ms cubic-bezier(.2,.9,.2,1); }
+
+/* Ball animations */
+.ball-roll { animation: ball-rolling 0.4s linear infinite; }
+@keyframes ball-rolling {
+  0%   { transform: translateX(0); }
+  100% { transform: translateX(4px); }
+}
+
+/* Seesaw tilt */
+.seesaw-tipped { animation: seesaw-tip 0.5s ease forwards; }
+@keyframes seesaw-tip {
+  0%   { transform: rotate(0deg); }
+  100% { transform: rotate(15deg); }
+}
+.seesaw-reset { animation: seesaw-reset 0.5s ease forwards; }
+@keyframes seesaw-reset {
+  0%   { transform: rotate(15deg); }
+  100% { transform: rotate(0deg); }
+}
+
+/* Pulley move */
+.pulley-active { animation: pulley-move 0.4s ease-in-out infinite alternate; }
+@keyframes pulley-move {
+  0%   { transform: translateY(0); }
+  100% { transform: translateY(-8px); }
+}
+
+/* Chain reaction */
+.chain-fire { animation: chain-flash 0.3s ease; }
+@keyframes chain-flash {
+  0%, 100% { opacity: 1; }
+  50%       { opacity: 0.3; }
+}
+
+/* Spring compress */
+.spring-compress { animation: spring-squish 0.3s ease infinite alternate; }
+@keyframes spring-squish {
+  0%   { transform: scaleY(1); }
+  100% { transform: scaleY(0.8); }
+}
+
+/* Arrow bounce */
+.arrow-bounce { animation: arr-bounce 0.5s ease infinite alternate; }
+@keyframes arr-bounce {
+  0%   { transform: translateX(0); }
+  100% { transform: translateX(6px); }
+}
+
+/* Hand pointer */
+.hand-point { animation: hand-tap 0.6s ease 0s 3; animation-fill-mode: both; }
+@keyframes hand-tap {
+  0%, 100% { transform: translateY(0); }
+  50%       { transform: translateY(6px); }
+}
+
+/* wheel spin */
+.wheel-spin { animation: spin-cw 1s linear infinite; }
+
+/* Cart move */
+.cart-move { animation: cart-roll 0.6s linear 0s 3; animation-fill-mode: both; }
+@keyframes cart-roll {
+  0%   { transform: translateX(0); }
+  100% { transform: translateX(8px); }
+}
+
+/* smoke puff */
+.smoke-show { animation: smoke-rise 1.0s cubic-bezier(.22,.9,.2,1) forwards; }
+@keyframes smoke-rise {
+  0%   { opacity: 0; transform: translateY(0) scale(0.5); }
+  30%  { opacity: 0.7; }
+  100% { opacity: 0; transform: translateY(-40px) scale(2); }
+}
+</style>
+</head>
+<body>
+
+<div class="wrapper">
+  <!-- HEADER -->
+  <div class="hdr">
+    <div class="hdr-title">Mechanica — Access Terminal</div>
+    <div class="hdr-dots">
+      <div class="hdr-dot"></div>
+      <div class="hdr-dot"></div>
+      <div class="hdr-dot"></div>
+    </div>
+  </div>
+
+  <!-- MACHINE CANVAS -->
+  <div class="machine-canvas">
+
+    <!-- Field labels -->
+    <div class="field-label" id="lbl-name">Username</div>
+    <div class="field-label" id="lbl-password">Password</div>
+
+    <!-- INPUTS -->
+    <input class="form-input" id="inp-name"     type="text"     placeholder="enter username" autocomplete="off" />
+    <input class="form-input" id="inp-password" type="password" placeholder="••••••••"       autocomplete="off" />
+
+    <label class="checkbox-wrap">
+      <input type="checkbox" class="mech-checkbox" id="chk-agree" />
+      <span class="checkbox-label">agree to whatever</span>
+    </label>
+
+    <button class="submit-btn" id="btn-submit">SUBMIT</button>
+
+    <!-- ═══════════════════════════════════════════════ -->
+    <!--  MACHINE SVG — drawn like a sketch/blueprint    -->
+    <!-- ═══════════════════════════════════════════════ -->
+    <svg id="machine-svg"
+      viewBox="0 0 860 520"
+      width="100%" height="100%"
+      style="position:absolute;top:0;left:0;pointer-events:none;"
+      xmlns="http://www.w3.org/2000/svg">
+
+      <defs>
+        <!-- Sketch filter: makes lines look slightly hand-drawn -->
+        <filter id="sketch" x="-5%" y="-5%" width="110%" height="110%">
+          <feTurbulence type="fractalNoise" baseFrequency="0.04" numOctaves="5" seed="2" result="noise"/>
+          <feDisplacementMap in="SourceGraphic" in2="noise" scale="1.2" xChannelSelector="R" yChannelSelector="G"/>
+        </filter>
+        <marker id="arrowhead" markerWidth="8" markerHeight="8" refX="4" refY="4" orient="auto">
+          <path d="M0,0 L8,4 L0,8 Z" fill="#555" />
+        </marker>
+        <marker id="arrowhead-sm" markerWidth="5" markerHeight="5" refX="3" refY="2.5" orient="auto">
+          <path d="M0,0 L5,2.5 L0,5 Z" fill="#888" />
+        </marker>
+      </defs>
+
+      <!-- ── BACKGROUND ANNOTATION LINES ───────────── -->
+      <!-- input box borders are HTML, but we draw decorative lines -->
+
+      <!-- Bracket left of inputs -->
+      <path d="M 210,80 L 200,80 L 200,370 L 210,370" stroke="#CCC" stroke-width="1" fill="none" stroke-dasharray="3,3"/>
+
+      <!-- ═════════════════════════════════════════════ -->
+      <!--  LEFT SIDE: SPRING → SEESAW SECTION          -->
+      <!-- ═════════════════════════════════════════════ -->
+
+      <!-- SPRING COIL (left side, reacts to password) -->
+      <g id="spring-group" style="transform-origin: 80px 180px">
+        <!-- Spring body -->
+        <path id="spring-path"
+          d="M 60,90
+             Q 90,97  60,104
+             Q 30,111 60,118
+             Q 90,125 60,132
+             Q 30,139 60,146
+             Q 90,153 60,160
+             Q 30,167 60,174
+             Q 90,181 60,188
+             Q 30,195 60,202
+             Q 90,209 60,216"
+          stroke="#2C2C2C" stroke-width="2" fill="none" filter="url(#sketch)"/>
+        <!-- Spring top cap -->
+        <line x1="45" y1="90" x2="75" y2="90" stroke="#2C2C2C" stroke-width="2.5"/>
+        <!-- Spring bottom cap -->
+        <line x1="45" y1="216" x2="75" y2="216" stroke="#2C2C2C" stroke-width="2.5"/>
+        <!-- Arrow from spring showing force -->
+        <text x="82" y="155" font-size="10" fill="#AAA" font-family="Courier Prime, monospace" letter-spacing="1">TENSION</text>
+        <!-- connector from spring bottom to seesaw -->
+        <line x1="60" y1="216" x2="60" y2="265" stroke="#2C2C2C" stroke-width="1.5" stroke-dasharray="4,2"/>
+      </g>
+
+      <!-- PULLEY WHEEL (top of spring rope) -->
+      <g>
+        <circle cx="60" cy="80" r="12" stroke="#2C2C2C" stroke-width="1.5" fill="#F8F4E3"/>
+        <circle cx="60" cy="80" r="5"  stroke="#2C2C2C" stroke-width="1.5" fill="#DDD"/>
+        <!-- rope over pulley -->
+        <line x1="60" y1="68" x2="60" y2="60" stroke="#2C2C2C" stroke-width="1.5"/>
+        <line x1="60" y1="60" x2="112" y2="60" stroke="#2C2C2C" stroke-width="1.5"/>
+        <path d="M112,60 L112,90" stroke="#2C2C2C" stroke-width="1.5"/>
+        <!-- small weight on rope -->
+        <rect x="101" y="84" width="22" height="16" rx="2" stroke="#2C2C2C" stroke-width="1.5" fill="#E0D8C0"/>
+        <text x="107" y="96" font-size="8" fill="#555" font-family="Courier Prime,monospace">kg</text>
+        <!-- pulley mount -->
+        <line x1="60" y1="68" x2="60" y2="55" stroke="#2C2C2C" stroke-width="1.5"/>
+        <line x1="50" y1="55" x2="70" y2="55" stroke="#2C2C2C" stroke-width="2"/>
+      </g>
+
+      <!-- ── SEESAW ───────────────────────── -->
+      <!-- pivot -->
+      <g id="seesaw-group" style="transform-origin: 60px 285px; transform: rotate(0deg)">
+        <!-- seesaw plank -->
+        <line x1="10" y1="278" x2="140" y2="278" stroke="#2C2C2C" stroke-width="3" filter="url(#sketch)"/>
+        <!-- left weight (heavy) -->
+        <g id="weight-left">
+          <circle cx="22" cy="268" r="14" stroke="#2C2C2C" stroke-width="2" fill="#C8B882"/>
+          <text x="17" y="272" font-size="10" fill="#555" font-family="Courier Prime,monospace" font-weight="700">W</text>
+        </g>
+        <!-- right side rope going up to form area -->
+        <line x1="128" y1="278" x2="128" y2="250" stroke="#2C2C2C" stroke-width="1.5" stroke-dasharray="3,2"/>
+        <circle cx="128" cy="246" r="5" stroke="#2C2C2C" stroke-width="1.5" fill="#F8F4E3"/>
+      </g>
+      <!-- pivot triangle -->
+      <polygon points="60,292 48,310 72,310" stroke="#2C2C2C" stroke-width="1.5" fill="#E0D8C0"/>
+      <line x1="40" y1="310" x2="80" y2="310" stroke="#2C2C2C" stroke-width="2"/>
+
+      <!-- rope from seesaw right to pulley system below form -->
+      <path d="M 128,265 Q 155,260 175,275 L 175,310" stroke="#2C2C2C" stroke-width="1.5" stroke-dasharray="3,2" fill="none"/>
+
+      <!-- SMALL PULLEY at 175,310 area -->
+      <circle cx="175" cy="316" r="9" stroke="#2C2C2C" stroke-width="1.5" fill="#F8F4E3"/>
+      <circle cx="175" cy="316" r="4" stroke="#2C2C2C" stroke-width="1" fill="#DDD"/>
+      <!-- rope down from pulley -->
+      <line x1="175" y1="325" x2="175" y2="355" stroke="#2C2C2C" stroke-width="1.5" stroke-dasharray="3,2"/>
+      <!-- tiny ball on rope end -->
+      <circle id="rope-ball" cx="175" cy="362" r="7" stroke="#2C2C2C" stroke-width="1.5" fill="#C8B882"/>
+
+      <!-- ═════════════════════════════════════════════ -->
+      <!--  RIGHT SIDE: GEAR SYSTEM                     -->
+      <!-- ═════════════════════════════════════════════ -->
+
+      <!-- LARGE GEAR (G1) — reacts to username typing -->
+      <g id="gear-big" style="transform-origin:620px 130px">
+        <!-- Gear teeth path — 12 teeth -->
+        <path id="gbig-path"
+          d="M620,80
+             L628,68 L632,80
+             L644,75 L643,88
+             L655,90 L648,101
+             L657,108 L647,115
+             L652,127 L640,129
+             L638,142 L626,140
+             L620,152
+             L612,140 L600,142
+             L598,129 L586,127
+             L591,115 L581,108
+             L590,101 L583,90
+             L595,88 L594,75
+             L606,80 L610,68 Z"
+          stroke="#2C2C2C" stroke-width="2" fill="#E8E0C8" filter="url(#sketch)"/>
+        <!-- Gear center -->
+        <circle cx="620" cy="110" r="18" stroke="#2C2C2C" stroke-width="2" fill="#D0C8A8"/>
+        <circle cx="620" cy="110" r="8"  stroke="#2C2C2C" stroke-width="1.5" fill="#F8F4E3"/>
+        <!-- Center bolt -->
+        <circle cx="620" cy="110" r="3"  fill="#2C2C2C"/>
+        <!-- Spokes -->
+        <line x1="620" y1="92"  x2="620" y2="128" stroke="#2C2C2C" stroke-width="1"/>
+        <line x1="602" y1="110" x2="638" y2="110" stroke="#2C2C2C" stroke-width="1"/>
+        <line x1="607" y1="97"  x2="633" y2="123" stroke="#2C2C2C" stroke-width="1"/>
+        <line x1="633" y1="97"  x2="607" y2="123" stroke="#2C2C2C" stroke-width="1"/>
+      </g>
+
+      <!-- MEDIUM GEAR (G2) — meshes with G1 -->
+      <g id="gear-med" style="transform-origin:680px 165px">
+        <path d="M680,136
+                 L687,128 L690,137
+                 L699,134 L698,143
+                 L706,147 L702,155
+                 L707,161 L700,166
+                 L702,174 L694,177
+                 L692,185 L684,184
+                 L680,192
+                 L676,184 L668,185
+                 L666,177 L658,174
+                 L660,166 L653,161
+                 L658,155 L654,147
+                 L662,143 L661,134
+                 L670,137 L673,128 Z"
+          stroke="#2C2C2C" stroke-width="1.5" fill="#E8E0C8" filter="url(#sketch)"/>
+        <circle cx="680" cy="164" r="13" stroke="#2C2C2C" stroke-width="1.5" fill="#D0C8A8"/>
+        <circle cx="680" cy="164" r="6"  stroke="#2C2C2C" stroke-width="1.5" fill="#F8F4E3"/>
+        <circle cx="680" cy="164" r="2"  fill="#2C2C2C"/>
+        <line x1="680" y1="151" x2="680" y2="177" stroke="#2C2C2C" stroke-width="1"/>
+        <line x1="667" y1="164" x2="693" y2="164" stroke="#2C2C2C" stroke-width="1"/>
+      </g>
+
+      <!-- SMALL GEAR (G3) — meshes with G2 -->
+      <g id="gear-sm" style="transform-origin:715px 215px">
+        <path d="M715,194
+                 L720,188 L722,195
+                 L729,193 L728,200
+                 L734,204 L731,210
+                 L735,215 L729,219
+                 L731,226 L724,228
+                 L723,235 L717,234
+                 L715,240
+                 L713,234 L707,235
+                 L706,228 L699,226
+                 L701,219 L695,215
+                 L699,210 L696,204
+                 L702,200 L701,193
+                 L708,195 L710,188 Z"
+          stroke="#2C2C2C" stroke-width="1.5" fill="#E8E0C8" filter="url(#sketch)"/>
+        <circle cx="715" cy="215" r="10" stroke="#2C2C2C" stroke-width="1.5" fill="#D0C8A8"/>
+        <circle cx="715" cy="215" r="4"  stroke="#2C2C2C" stroke-width="1" fill="#F8F4E3"/>
+        <circle cx="715" cy="215" r="1.5" fill="#2C2C2C"/>
+      </g>
+
+      <!-- String from small gear down to ball pendulum -->
+      <line x1="715" y1="225" x2="715" y2="270" stroke="#2C2C2C" stroke-width="1.5"/>
+      <!-- Pendulum ball -->
+      <g id="pendulum-group" style="transform-origin:715px 225px">
+        <circle id="pendulum-ball" cx="715" cy="280" r="12" stroke="#2C2C2C" stroke-width="1.5" fill="#C8B882"/>
+        <!-- shine -->
+        <circle cx="710" cy="275" r="3" fill="rgba(255,255,255,0.3)"/>
+        <!-- shadow label -->
+        <text x="730" y="284" font-size="9" fill="#AAA" font-family="Courier Prime,monospace">ball</text>
+      </g>
+
+      <!-- Arrow from pendulum to the track below -->
+      <path d="M715,295 Q715,320 680,330" stroke="#AAA" stroke-width="1" stroke-dasharray="3,2" fill="none" marker-end="url(#arrowhead-sm)"/>
+
+      <!-- ── BALL TRACK / RAMP ───────────────────── -->
+      <!-- Track from gear area down to bottom right -->
+      <line x1="548" y1="370" x2="780" y2="370" stroke="#2C2C2C" stroke-width="2" filter="url(#sketch)"/>
+      <!-- Ramp slope -->
+      <line x1="548" y1="370" x2="490" y2="410" stroke="#2C2C2C" stroke-width="2" filter="url(#sketch)"/>
+      <!-- Track legs -->
+      <line x1="600" y1="370" x2="600" y2="385" stroke="#2C2C2C" stroke-width="1.5"/>
+      <line x1="680" y1="370" x2="680" y2="385" stroke="#2C2C2C" stroke-width="1.5"/>
+      <line x1="760" y1="370" x2="760" y2="385" stroke="#2C2C2C" stroke-width="1.5"/>
+
+      <!-- Rolling ball on track -->
+      <circle id="track-ball" cx="560" cy="362" r="10" stroke="#2C2C2C" stroke-width="1.5" fill="#B8A070">
+        <animateTransform id="ball-anim" attributeName="transform" type="translate" from="0,0" to="0,0" dur="0.4s" repeatCount="0"/>
+      </circle>
+      <!-- Ball cross-hatch for rolling feel -->
+      <line id="ball-line1" x1="554" y1="356" x2="566" y2="368" stroke="#8B7A50" stroke-width="1"/>
+      <line id="ball-line2" x1="566" y1="356" x2="554" y2="368" stroke="#8B7A50" stroke-width="1"/>
+
+      <!-- ── CART / TROLLEY ──────────────────────── -->
+      <g id="cart-group">
+        <!-- cart body -->
+        <rect x="752" y="348" width="42" height="22" rx="2" stroke="#2C2C2C" stroke-width="1.5" fill="#E0D8C0"/>
+        <!-- cart wheels -->
+        <circle cx="760" cy="371" r="6" stroke="#2C2C2C" stroke-width="1.5" fill="#F8F4E3"/>
+        <circle cx="760" cy="371" r="2" fill="#2C2C2C"/>
+        <circle cx="786" cy="371" r="6" stroke="#2C2C2C" stroke-width="1.5" fill="#F8F4E3"/>
+        <circle cx="786" cy="371" r="2" fill="#2C2C2C"/>
+        <!-- cart label -->
+        <text x="762" y="363" font-size="8" fill="#555" font-family="Courier Prime,monospace">CART</text>
+      </g>
+
+      <!-- ── HAND POINTER ───────────────────────── -->
+      <!-- Points at submit button -->
+      <g id="hand-group" style="transform-origin: 210px 328px">
+        <!-- Hand / pointer -->
+        <path d="M168,328
+                 Q172,322 178,320
+                 L192,318 Q196,318 196,322
+                 L196,330 Q200,324 204,323
+                 Q208,323 208,327 L208,334
+                 Q212,330 215,330 Q218,330 218,334
+                 L218,342
+                 Q218,348 212,350 L196,352
+                 Q190,353 188,348 L186,338
+                 L168,338 Z"
+          stroke="#2C2C2C" stroke-width="1.5" fill="#E8E0C8" filter="url(#sketch)"/>
+        <!-- finger pointing -->
+        <path d="M192,318 L192,308 Q192,304 196,304 Q200,304 200,308 L200,318"
+          stroke="#2C2C2C" stroke-width="1.5" fill="#E8E0C8"/>
+        <!-- Arrow from hand to button -->
+        <line x1="202" y1="304" x2="218" y2="304" stroke="#555" stroke-width="1" stroke-dasharray="2,2" marker-end="url(#arrowhead-sm)"/>
+      </g>
+
+      <!-- ── CHAIN REACTION ARROWS ──────────────── -->
+      <!-- From inputs to gears -->
+      <path d="M462,112 Q520,112 565,110" stroke="#CCC" stroke-width="1" stroke-dasharray="3,3" fill="none" marker-end="url(#arrowhead-sm)"/>
+      <path d="M462,185 Q490,185 490,230 Q490,270 548,365" stroke="#CCC" stroke-width="1" stroke-dasharray="3,3" fill="none" marker-end="url(#arrowhead-sm)"/>
+
+      <!-- ── SMOKE / STEAM PUFFS ─────────────────── -->
+      <g id="smoke1" opacity="0">
+        <circle cx="630" cy="65" r="8" fill="rgba(180,170,140,0.4)"/>
+        <circle cx="640" cy="52" r="10" fill="rgba(180,170,140,0.3)"/>
+        <circle cx="622" cy="44" r="6" fill="rgba(180,170,140,0.2)"/>
+      </g>
+      <g id="smoke2" opacity="0">
+        <circle cx="490" cy="395" r="10" fill="rgba(180,170,140,0.4)"/>
+        <circle cx="475" cy="380" r="8" fill="rgba(180,170,140,0.3)"/>
+      </g>
+
+      <!-- ── LABELS / ANNOTATIONS ────────────────── -->
+      <text x="28"  y="72"  font-size="8" fill="#AAA" font-family="Courier Prime,monospace" letter-spacing="1">PULLEY A</text>
+      <text x="28"  y="140" font-size="8" fill="#AAA" font-family="Courier Prime,monospace" letter-spacing="1">SPRING-01</text>
+      <text x="28"  y="302" font-size="8" fill="#AAA" font-family="Courier Prime,monospace" letter-spacing="1">SEESAW-B</text>
+      <text x="590" y="58"  font-size="8" fill="#AAA" font-family="Courier Prime,monospace" letter-spacing="1">GEAR α</text>
+      <text x="686" y="130" font-size="8" fill="#AAA" font-family="Courier Prime,monospace" letter-spacing="1">GEAR β</text>
+      <text x="720" y="200" font-size="8" fill="#AAA" font-family="Courier Prime,monospace" letter-spacing="1">GEAR γ</text>
+      <text x="492" y="366" font-size="8" fill="#AAA" font-family="Courier Prime,monospace" letter-spacing="1">RAMP</text>
+      <text x="596" y="400" font-size="8" fill="#AAA" font-family="Courier Prime,monospace" letter-spacing="1">TRACK-01</text>
+
+      <!-- Flow direction markers -->
+      <text x="476" y="108" font-size="14" fill="#CCC">→</text>
+      <text x="540" y="183" font-size="14" fill="#CCC">↓</text>
+
+      <!-- ── BORDER RIVETS ───────────────────────── -->
+      <circle cx="16"  cy="16"  r="5" fill="#C8B882" stroke="#2C2C2C" stroke-width="1"/>
+      <circle cx="844" cy="16"  r="5" fill="#C8B882" stroke="#2C2C2C" stroke-width="1"/>
+      <circle cx="16"  cy="504" r="5" fill="#C8B882" stroke="#2C2C2C" stroke-width="1"/>
+      <circle cx="844" cy="504" r="5" fill="#C8B882" stroke="#2C2C2C" stroke-width="1"/>
+
+      <!-- Center rivets -->
+      <circle cx="430" cy="16"  r="5" fill="#C8B882" stroke="#2C2C2C" stroke-width="1"/>
+      <circle cx="430" cy="504" r="5" fill="#C8B882" stroke="#2C2C2C" stroke-width="1"/>
+
+      <!-- ── SUCCESS CHECK (hidden) ──────────────── -->
+      <g id="success-check" opacity="0">
+        <circle cx="430" cy="260" r="50" stroke="#2C6E2C" stroke-width="3" fill="rgba(240,250,240,0.95)"/>
+        <path d="M405,260 L422,278 L458,242" stroke="#2C6E2C" stroke-width="4" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+      </g>
+
+    </svg>
+
+    <!-- SUCCESS OVERLAY -->
+    <div class="success-overlay" id="success-overlay">
+      <svg class="success-svg" viewBox="0 0 120 120">
+        <circle cx="60" cy="60" r="50" stroke="#2C2C2C" stroke-width="2" fill="#F8F4E3"/>
+        <path d="M35,60 L52,78 L88,42" stroke="#2C6E2C" stroke-width="4" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+        <!-- small gears decorative -->
+        <g transform="translate(85,20) scale(0.4)">
+          <circle cx="0" cy="0" r="20" stroke="#2C2C2C" stroke-width="3" fill="#E8E0C8"/>
+          <circle cx="0" cy="0" r="8" stroke="#2C2C2C" stroke-width="2" fill="#F8F4E3"/>
+        </g>
+      </svg>
+      <div class="success-text">Access Granted</div>
+      <div class="success-sub" style="margin-top:6px;">— machine operation successful —</div>
+    </div>
+
+  </div><!-- /machine-canvas -->
+
+  <!-- FOOTER -->
+  <div class="ftr">
+    <div class="ftr-text">mechanica v2.4.1 — rube goldberg systems</div>
+    <div class="ftr-status">status: <span id="status-text">IDLE</span></div>
+  </div>
+</div>
+
+<script>
+// ── ELEMENT REFS ───────────────────────────────
+const inpName     = document.getElementById('inp-name');
+const inpPassword = document.getElementById('inp-password');
+const chkAgree    = document.getElementById('chk-agree');
+const btnSubmit   = document.getElementById('btn-submit');
+const statusText  = document.getElementById('status-text');
+
+const gearBig   = document.getElementById('gear-big');
+const gearMed   = document.getElementById('gear-med');
+const gearSm    = document.getElementById('gear-sm');
+const pendulum  = document.getElementById('pendulum-group');
+const seesawGrp = document.getElementById('seesaw-group');
+const springGrp = document.getElementById('spring-group');
+const trackBall = document.getElementById('track-ball');
+const ballLine1 = document.getElementById('ball-line1');
+const ballLine2 = document.getElementById('ball-line2');
+const cartGrp   = document.getElementById('cart-group');
+const handGrp   = document.getElementById('hand-group');
+const smoke1    = document.getElementById('smoke1');
+const smoke2    = document.getElementById('smoke2');
+const successOverlay = document.getElementById('success-overlay');
+
+// ── AUDIO (click sounds) ───────────────────────
+let audioCtx;
+function initAudio() {
+  if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+}
+function playTick(freq = 800, dur = 0.04) {
+  try {
+    initAudio();
+    const osc = audioCtx.createOscillator();
+    const gain = audioCtx.createGain();
+    osc.connect(gain); gain.connect(audioCtx.destination);
+    osc.type = 'square';
+    osc.frequency.setValueAtTime(freq, audioCtx.currentTime);
+    gain.gain.setValueAtTime(0.08, audioCtx.currentTime);
+    gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + dur);
+    osc.start(); osc.stop(audioCtx.currentTime + dur);
+  } catch(e) {}
+}
+function playClunk() { playTick(180, 0.12); }
+function playSuccess() {
+  try {
+    initAudio();
+    [523, 659, 784, 1047].forEach((f, i) => {
+      const osc = audioCtx.createOscillator();
+      const gain = audioCtx.createGain();
+      osc.connect(gain); gain.connect(audioCtx.destination);
+      osc.frequency.value = f;
+      osc.type = 'sine';
+      const t = audioCtx.currentTime + i * 0.12;
+      gain.gain.setValueAtTime(0.12, t);
+      gain.gain.exponentialRampToValueAtTime(0.001, t + 0.3);
+      osc.start(t); osc.stop(t + 0.3);
+    });
+  } catch(e) {}
+}
+
+// ── STATE ──────────────────────────────────────
+let nameActive     = false;
+let passActive     = false;
+let agreed         = false;
+let ballAnimFrame  = null;
+// ballState.x in px, ballState.v in px/s
+let ballState = { x: 560, v: 0 };
+let lastBallTime = null;
+let lastNameLen    = 0;
+let lastPassLen    = 0;
+
+// ── GEAR SPIN: USERNAME ────────────────────────
+inpName.addEventListener('focus', () => {
+  initAudio();
+  nameActive = true;
+  gearBig.classList.add('gear-spin-cw');
+  gearMed.classList.add('gear-spin-ccw');
+  gearSm.classList.add('gear-spin-cw');
+  setStatus('GEAR SYSTEM ACTIVE');
+});
+
+inpName.addEventListener('blur', () => {
+  nameActive = false;
+  if (!inpName.value) {
+    gearBig.classList.remove('gear-spin-cw');
+    gearMed.classList.remove('gear-spin-ccw');
+    gearSm.classList.remove('gear-spin-cw');
+    setStatus('IDLE');
+  }
+});
+
+inpName.addEventListener('input', () => {
+  const len = inpName.value.length;
+  if (len !== lastNameLen) {
+    playTick(600 + len * 20);
+    lastNameLen = len;
+    // speed changes with length
+    const speed = Math.max(0.2, 1 - len * 0.04) + 's';
+    gearBig.style.animationDuration = speed;
+    gearMed.style.animationDuration = (parseFloat(speed) * 0.7) + 's';
+    gearSm.style.animationDuration  = (parseFloat(speed) * 0.5) + 's';
+    // smoke puff every 5 chars
+    if (len % 5 === 0 && len > 0) smokePuff(smoke1);
+  }
+  checkReady();
+});
+
+// ── SPRING + SEESAW + BALL: PASSWORD ──────────
+inpPassword.addEventListener('focus', () => {
+  initAudio();
+  passActive = true;
+  springGrp.classList.add('spring-compress');
+  seesawGrp.style.transition = 'transform 0.4s ease';
+  seesawGrp.style.transform = 'rotate(12deg)';
+  setStatus('HYDRAULICS ENGAGED');
+  startBallRoll();
+});
+
+inpPassword.addEventListener('blur', () => {
+  passActive = false;
+  springGrp.classList.remove('spring-compress');
+  if (!inpPassword.value) {
+    seesawGrp.style.transform = 'rotate(0deg)';
+    stopBallRoll();
+    setStatus('IDLE');
+  }
+});
+
+inpPassword.addEventListener('input', () => {
+  const len = inpPassword.value.length;
+  if (len !== lastPassLen) {
+    playTick(300 + len * 15);
+    lastPassLen = len;
+    // seesaw angle based on password length
+    const angle = Math.min(20, len * 2.5);
+    seesawGrp.style.transform = `rotate(${angle}deg)`;
+    if (len % 4 === 0 && len > 0) smokePuff(smoke2);
+  }
+  checkReady();
+});
+
+// ── BALL ROLLING ──────────────────────────────
+function startBallRoll() {
+  stopBallRoll();
+  // give a small impulse when rolling starts
+  ballState.v += 320;
+  lastBallTime = null;
+  function step(ts) {
+    if (!lastBallTime) lastBallTime = ts;
+    const dt = Math.min(0.05, (ts - lastBallTime) / 1000); // cap dt for stability
+    lastBallTime = ts;
+
+    // Simple physics: rolling on mostly-flat track with friction
+    const mu = 140; // friction (px/s^2)
+    // apply friction opposing motion
+    if (Math.abs(ballState.v) > 0.1) {
+      const frictionAcc = -mu * Math.sign(ballState.v);
+      ballState.v += frictionAcc * dt;
+    } else {
+      ballState.v = 0;
+    }
+
+    // update position
+    ballState.x += ballState.v * dt;
+
+    // update SVG ball and hatch lines
+    const x = ballState.x;
+    trackBall.setAttribute('cx', x);
+    ballLine1.setAttribute('x1', x - 6); ballLine1.setAttribute('y1', 356);
+    ballLine1.setAttribute('x2', x + 6); ballLine1.setAttribute('y2', 368);
+    ballLine2.setAttribute('x1', x + 6); ballLine2.setAttribute('y1', 356);
+    ballLine2.setAttribute('x2', x - 6); ballLine2.setAttribute('y2', 368);
+
+    // small tick sound occasionally when moving
+    if (Math.abs(ballState.v) > 60 && Math.random() < 0.05) playTick(220, 0.05);
+
+    // collision with cart area (approx left edge of cart ~752)
+    if (x >= 748) {
+      onBallHitCart();
+      return;
+    }
+
+    ballAnimFrame = requestAnimationFrame(step);
+  }
+  ballAnimFrame = requestAnimationFrame(step);
+}
+
+function stopBallRoll() {
+  if (ballAnimFrame) { cancelAnimationFrame(ballAnimFrame); ballAnimFrame = null; }
+  lastBallTime = null;
+}
+
+function onBallHitCart() {
+  // simple reaction: stop ball, nudge cart and trigger success
+  ballState.v = 0;
+  if (ballAnimFrame) { cancelAnimationFrame(ballAnimFrame); ballAnimFrame = null; }
+  playClunk();
+  cartGrp.classList.add('cart-move');
+  setTimeout(() => { playSuccess(); setStatus('SUCCESS'); }, 200);
+}
+
+// ── CHECKBOX: PULLEY ──────────────────────────
+chkAgree.addEventListener('change', () => {
+  initAudio();
+  agreed = chkAgree.checked;
+  playClunk();
+  if (agreed) {
+    handGrp.classList.add('hand-point');
+    setStatus('LEVER ENGAGED');
+    cartGrp.classList.add('cart-move');
+  } else {
+    handGrp.classList.remove('hand-point');
+    cartGrp.classList.remove('cart-move');
+  }
+  checkReady();
+});
+
+// ── READY STATE ───────────────────────────────
+function checkReady() {
+  const ready = inpName.value.length > 0 && inpPassword.value.length >= 4 && agreed;
+  if (ready) {
+    btnSubmit.classList.add('ready');
+    setStatus('READY TO FIRE');
+  } else {
+    btnSubmit.classList.remove('ready');
+  }
+}
+
+// ── SUBMIT: FULL CHAIN REACTION ───────────────
+btnSubmit.addEventListener('click', () => {
+  initAudio();
+  if (!inpName.value || !inpPassword.value || !agreed) {
+    // shake the machine
+    shakeEffect();
+    setStatus('ERROR: INCOMPLETE');
+    return;
+  }
+  fireChain();
+});
+
+function fireChain() {
+  btnSubmit.classList.add('firing');
+  setStatus('CHAIN REACTION INITIATED');
+
+  // 1. Gears FAST
+  gearBig.style.animationDuration = '0.1s';
+  gearMed.style.animationDuration = '0.07s';
+  gearSm.style.animationDuration  = '0.05s';
+  gearBig.classList.add('gear-spin-cw');
+  gearMed.classList.add('gear-spin-ccw');
+  gearSm.classList.add('gear-spin-cw');
+  playTick(900, 0.1);
+
+  // 2. Spring compress hard
+  setTimeout(() => {
+    springGrp.style.transform = 'scaleY(0.6)';
+    springGrp.style.transformOrigin = '80px 216px';
+    springGrp.style.transition = 'transform 0.2s';
+    playClunk();
+  }, 150);
+
+  // 3. Seesaw max tilt
+  setTimeout(() => {
+    seesawGrp.style.transform = 'rotate(22deg)';
+    smokePuff(smoke2);
+    playTick(300, 0.15);
+  }, 300);
+
+  // 4. Ball accelerates
+  setTimeout(() => {
+    startBallRoll();
+    setStatus('BALL ROLLING...');
+  }, 450);
+
+  // 5. Smoke puffs
+  setTimeout(() => {
+    smokePuff(smoke1);
+    playTick(500, 0.1);
+  }, 600);
+  setTimeout(() => {
+    smokePuff(smoke2);
+  }, 800);
+
+  // 6. Cart goes
+  setTimeout(() => {
+    cartGrp.style.animation = 'cart-roll 0.2s linear infinite';
+    playSuccess();
+    setStatus('SUCCESS');
+  }, 1000);
+
+  // 7. Show success
+  setTimeout(() => {
+    stopBallRoll();
+    successOverlay.classList.add('show');
+  }, 1800);
+}
+
+function shakeEffect() {
+  const wrapper = document.querySelector('.wrapper');
+  wrapper.style.transition = 'transform 0.05s';
+  let n = 0;
+  const iv = setInterval(() => {
+    wrapper.style.transform = n % 2 ? 'translateX(6px)' : 'translateX(-6px)';
+    playTick(150, 0.04);
+    n++;
+    if (n > 6) {
+      clearInterval(iv);
+      wrapper.style.transform = 'none';
+    }
+  }, 50);
+}
+
+// ── SMOKE PUFF ────────────────────────────────
+function smokePuff(el) {
+  el.setAttribute('opacity', '0');
+  el.style.transition = 'none';
+  void el.getBoundingClientRect(); // force reflow
+  el.setAttribute('opacity', '0.8');
+  setTimeout(() => {
+    el.style.transition = 'opacity 1s ease';
+    el.setAttribute('opacity', '0');
+  }, 50);
+}
+
+// ── STATUS ────────────────────────────────────
+function setStatus(text) {
+  statusText.textContent = text;
+}
+
+// ── PENDULUM IDLE ANIMATION (simple damped pendulum) ───────────────────
+let pendTheta = 0; // radians
+let pendOmega = 0; // rad/s
+const pendLenPx = 55; // visual length in px (tunable)
+const pxToM = 0.01; // rough conversion for period tuning
+const pendDamping = 0.9; // damping multiplier (0..1)
+let lastPendTime = null;
+function swingPendulum(ts) {
+  if (!lastPendTime) lastPendTime = ts;
+  const dt = Math.min(0.05, (ts - lastPendTime) / 1000);
+  lastPendTime = ts;
+
+  const L = pendLenPx * pxToM;
+  const g = 9.81;
+
+  // small driving when name field active
+  let drive = 0;
+  if (nameActive || inpName.value) drive = 0.6;
+
+  // equation: theta'' = -(g/L) * sin(theta) - c * omega + drive
+  const alpha = -(g / Math.max(0.01, L)) * Math.sin(pendTheta) - 0.8 * pendOmega + drive;
+  pendOmega += alpha * dt;
+  pendTheta += pendOmega * dt;
+
+  // damping
+  pendOmega *= Math.pow(pendDamping, dt * 10);
+
+  // apply rotation in degrees
+  const deg = pendTheta * 180 / Math.PI;
+  pendulum.style.transform = `rotate(${deg}deg)`;
+
+  requestAnimationFrame(swingPendulum);
+}
+requestAnimationFrame(swingPendulum);
+
+// ── IDLE GEAR TICK ────────────────────────────
+// Very slow ambient gear movement when not active
+setInterval(() => {
+  if (!nameActive && !inpName.value) {
+    gearBig.style.transition = 'transform 1s ease';
+  }
+}, 3000);
+
+// ── CLICK RESET ───────────────────────────────
+successOverlay.addEventListener('click', () => {
+  successOverlay.classList.remove('show');
+  inpName.value = '';
+  inpPassword.value = '';
+  chkAgree.checked = false;
+  agreed = false;
+  ballPos = 0;
+  stopBallRoll();
+  gearBig.classList.remove('gear-spin-cw');
+  gearMed.classList.remove('gear-spin-ccw');
+  gearSm.classList.remove('gear-spin-cw');
+  gearBig.style.animationDuration = '0.8s';
+  gearMed.style.animationDuration = '0.8s';
+  gearSm.style.animationDuration  = '0.8s';
+  springGrp.style.transform = '';
+  seesawGrp.style.transform = 'rotate(0deg)';
+  handGrp.classList.remove('hand-point');
+  cartGrp.style.animation = '';
+  btnSubmit.classList.remove('ready', 'firing');
+  trackBall.setAttribute('cx', 560);
+  setStatus('IDLE');
+  lastNameLen = 0;
+  lastPassLen = 0;
+});
+</script>
+</body>
+</html>
